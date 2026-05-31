@@ -1,2 +1,4 @@
 # cricket-match-predictor
-Developed a Cricket Match Outcome Predictor using Bayesian  inference on 2,400+ real ODI matches with an interactive  5-tab web dashboard built in Python, Flask, and Chart.js.
+A data-driven cricket match outcome predictor using Bayesian 
+inference. Analyzes historical ODI data to calculate win 
+probabilities based on venue, toss, and head-to-head records
