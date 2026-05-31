@@ -1,0 +1,686 @@
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cricket Probability Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Segoe UI',sans-serif; background:#c9cdd4; color:#2d3748; }
+
+    .header {
+    background: linear-gradient(135deg,#1a7a4a 0%,#2ecc71 100%);
+    color:white; padding:22px 32px;
+    display:flex; align-items:center; gap:14px;
+    box-shadow:0 4px 20px rgba(46,204,113,0.3);
+    }
+    .header h1 { font-size:22px; font-weight:700; }
+    .header p  { font-size:13px; opacity:0.85; margin-top:2px; }
+
+    .tabs {
+    background:#e2e5ea;
+    display:flex; gap:0;
+    border-bottom:2px solid #c9cdd4;
+    padding:0 32px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+    }
+    .tab {
+    padding:14px 22px; font-size:13px; font-weight:600;
+    color:#718096; cursor:pointer; border:none; background:none;
+    border-bottom:3px solid transparent; margin-bottom:-2px;
+    transition:all 0.2s; letter-spacing:0.03em;
+    }
+    .tab:hover { color:#2ecc71; }
+    .tab.active { color:#1a7a4a; border-bottom-color:#2ecc71; }
+
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+
+    .container { max-width:1200px; margin:0 auto; padding:24px 20px; }
+
+    .metrics-row {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:14px; margin-bottom:24px;
+    }
+    .metric-card {
+    background:#ebeef2; border-radius:14px; padding:18px 20px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+    border-top:4px solid var(--accent);
+    transition:transform 0.2s;
+    }
+    .metric-card:hover { transform:translateY(-3px); }
+    .metric-card .label {
+    font-size:11px; color:#718096; font-weight:600;
+    text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;
+    }
+    .metric-card .value { font-size:26px; font-weight:700; color:var(--accent); }
+    .metric-card .sub   { font-size:11px; color:#a0aec0; margin-top:3px; }
+
+    .two-col {
+    display:grid; grid-template-columns:1fr 1.4fr;
+    gap:20px; margin-bottom:24px;
+    }
+    @media(max-width:768px){ .two-col{ grid-template-columns:1fr; } }
+
+    .card {
+    background:#ebeef2; border-radius:16px; padding:24px;
+    box-shadow:0 2px 12px rgba(0,0,0,0.08);
+    }
+    .card-title {
+    font-size:12px; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.07em; color:#718096;
+    margin-bottom:18px; display:flex; align-items:center; gap:7px;
+    }
+
+    .form-group { margin-bottom:14px; }
+    .form-group label {
+    display:block; font-size:11px; font-weight:700;
+    color:#4a5568; margin-bottom:5px;
+    text-transform:uppercase; letter-spacing:0.05em;
+    }
+    .form-group select {
+    width:100%; padding:10px 14px;
+    border:1.5px solid #d1d5db; border-radius:10px;
+    font-size:14px; color:#2d3748; background:#f4f6f8;
+    outline:none; transition:border-color 0.2s,box-shadow 0.2s; cursor:pointer;
+    }
+    .form-group select:focus {
+    border-color:#2ecc71;
+    box-shadow:0 0 0 3px rgba(46,204,113,0.15);
+    background:white;
+    }
+    .predict-btn {
+    width:100%; padding:13px;
+    background:linear-gradient(135deg,#1a7a4a,#2ecc71);
+    color:white; border:none; border-radius:12px;
+    font-size:15px; font-weight:600; cursor:pointer; margin-top:6px;
+    transition:opacity 0.2s,transform 0.15s;
+    }
+    .predict-btn:hover { opacity:0.9; transform:translateY(-1px); }
+
+    .result-box {
+    display:none; margin-top:18px;
+    background:linear-gradient(135deg,#e8f8f0,#e0f5f0);
+    border:1.5px solid #9ae6b4; border-radius:14px; padding:20px;
+    }
+    .result-vs {
+    display:flex; justify-content:space-between;
+    align-items:center; margin-bottom:14px;
+    }
+    .result-team { text-align:center; flex:1; }
+    .result-team .name { font-size:13px; font-weight:600; color:#4a5568; margin-bottom:4px; }
+    .result-team .pct  { font-size:30px; font-weight:800; }
+    .result-vs-sep { font-size:13px; color:#a0aec0; padding:0 10px; }
+    .prob-bar-track {
+    height:10px; background:#fed7d7;
+    border-radius:99px; overflow:hidden; margin-bottom:12px;
+    }
+    .prob-bar-fill {
+    height:100%;
+    background:linear-gradient(90deg,#1a7a4a,#2ecc71);
+    border-radius:99px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1);
+    }
+    .winner-line { text-align:center; font-size:13px; color:#4a5568; margin-bottom:14px; }
+    .winner-line strong { color:#1a7a4a; font-size:15px; }
+
+    .form-row { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
+    .form-badge {
+    width:28px; height:28px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:700;
+    }
+    .form-badge.W { background:#c6f6d5; color:#1a7a4a; }
+    .form-badge.L { background:#fed7d7; color:#e53e3e; }
+
+    .h2h-bar-track {
+    height:12px; background:#e2e8f0;
+    border-radius:99px; overflow:hidden; display:flex;
+    }
+    .h2h-t1 { background:#3182ce; border-radius:99px 0 0 99px; transition:width 0.6s; }
+    .h2h-t2 { background:#e53e3e; border-radius:0 99px 99px 0; transition:width 0.6s; flex:1; }
+
+    .factors-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    .factor {
+    background:#dde1e7; border-radius:10px;
+    padding:12px 14px; border-left:3px solid var(--fc,#2ecc71);
+    }
+    .factor .ft { font-size:11px; color:#718096; margin-bottom:3px; text-transform:uppercase; }
+    .factor .fv { font-size:16px; font-weight:700; color:#2d3748; }
+    .factor .fn { font-size:11px; color:#a0aec0; margin-top:2px; }
+
+    .h2h-table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+    .h2h-table th {
+    background:#dde1e7; padding:8px 12px;
+    text-align:left; font-size:11px; color:#718096;
+    text-transform:uppercase; letter-spacing:0.05em;
+    }
+    .h2h-table td { padding:8px 12px; border-top:1px solid #d1d5db; }
+    .h2h-table tr:hover td { background:#dde1e7; }
+
+    .team-select-row { display:flex; gap:10px; align-items:center; margin-bottom:20px; }
+    .team-select-row select {
+    flex:1; padding:10px 14px;
+    border:1.5px solid #d1d5db; border-radius:10px;
+    font-size:14px; background:#f4f6f8;
+    }
+    .team-select-row button {
+    padding:10px 20px;
+    background:linear-gradient(135deg,#1a7a4a,#2ecc71);
+    color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer;
+    }
+
+    .team-detail-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+    gap:12px; margin-bottom:20px;
+    }
+    .detail-card {
+    background:#dde1e7; border-radius:12px; padding:16px;
+    text-align:center; border-top:3px solid var(--dc,#2ecc71);
+    }
+    .detail-card .dv { font-size:24px; font-weight:700; color:var(--dc,#2ecc71); }
+    .detail-card .dl { font-size:11px; color:#718096; text-transform:uppercase; margin-top:4px; }
+
+    .player-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:14px; margin-top:20px;
+    }
+    .player-card {
+    background:#dde1e7; border-radius:14px; padding:18px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.06);
+    display:flex; align-items:center; gap:14px;
+    }
+    .player-rank {
+    width:36px; height:36px; border-radius:50%;
+    background:linear-gradient(135deg,#1a7a4a,#2ecc71);
+    color:white; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    }
+    .player-card .pname  { font-size:13px; font-weight:600; color:#2d3748; }
+    .player-card .paward { font-size:12px; color:#718096; margin-top:2px; }
+
+    .venue-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:14px; margin-top:16px;
+    }
+    .venue-card {
+    background:#dde1e7; border-radius:14px; padding:18px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.06);
+    border-left:4px solid #2ecc71;
+    }
+    .venue-card .vname { font-size:13px; font-weight:600; color:#2d3748; margin-bottom:8px; }
+    .venue-card .vmeta { font-size:12px; color:#718096; margin-top:3px; }
+    .venue-card .vdom  { font-size:13px; font-weight:600; color:#1a7a4a; }
+
+    .top-teams-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:12px; margin-top:12px;
+    }
+    .team-glance-card {
+    background:#dde1e7; border-radius:14px; padding:16px 18px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.06);
+    display:flex; align-items:center; gap:12px;
+    }
+    .team-avatar {
+    width:44px; height:44px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:700; flex-shrink:0;
+    }
+    .tname { font-size:14px; font-weight:600; color:#2d3748; }
+    .trate { font-size:20px; font-weight:800; }
+    .tmeta { font-size:11px; color:#a0aec0; }
+
+    .section-title {
+    font-size:13px; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.07em; color:#4a5568;
+    margin:20px 0 14px; display:flex; align-items:center; gap:8px;
+    }
+    .loading { text-align:center; padding:40px; color:#718096; font-size:14px; }
+    </style>
+    </head>
+    <body>
+
+    <div class="header">
+    <div style="font-size:36px;">🏏</div>
+    <div>
+        <h1>Cricket Probability Dashboard</h1>
+        <p>Bayesian inference · Head-to-Head · Season analysis · Player stats · 2,400+ ODI matches</p>
+    </div>
+    </div>
+
+    <div class="tabs">
+    <button class="tab active" onclick="switchTab('predictor',this)">⚡ Predictor</button>
+    <button class="tab" onclick="switchTab('teams',this)">🌍 Team Stats</button>
+    <button class="tab" onclick="switchTab('season',this)">📅 Season Trends</button>
+    <button class="tab" onclick="switchTab('venues',this)">🏟️ Venues</button>
+    <button class="tab" onclick="switchTab('players',this)">🏅 Players</button>
+    </div>
+
+    <!-- TAB 1: PREDICTOR -->
+    <div id="tab-predictor" class="tab-content active">
+    <div class="container">
+
+    <div class="metrics-row">
+        {% set colors=['#e53e3e','#3182ce','#2ecc71','#d69e2e','#805ad5','#dd6b20'] %}
+        {% set top6=['Australia','India','Pakistan','England','South Africa','New Zealand'] %}
+        {% for team in top6 %}
+        {% if team in win_rates %}
+        <div class="metric-card" style="--accent:{{ colors[loop.index0] }}">
+            <div class="label">{{ team }}</div>
+            <div class="value">{{ win_rates[team] }}%</div>
+            <div class="sub">win rate</div>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="two-col">
+        <div class="card">
+        <div class="card-title">🎯 Match Predictor</div>
+        <div class="form-group">
+            <label>Team A</label>
+            <select id="team1" onchange="updateToss()">
+            {% for t in teams %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Team B</label>
+            <select id="team2" onchange="updateToss()">
+            {% for t in teams %}<option value="{{ t }}" {% if loop.index==2 %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Venue</label>
+            <select id="venue">
+            {% for v in venues %}<option value="{{ v }}">{{ v }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Toss Winner</label>
+            <select id="toss"></select>
+        </div>
+        <button class="predict-btn" onclick="predict()">⚡ Predict Outcome</button>
+
+        <div class="result-box" id="resultBox">
+            <div class="result-vs">
+            <div class="result-team">
+                <div class="name" id="rName1">—</div>
+                <div class="pct" id="rPct1" style="color:#1a7a4a;">—</div>
+            </div>
+            <div class="result-vs-sep">vs</div>
+            <div class="result-team">
+                <div class="name" id="rName2">—</div>
+                <div class="pct" id="rPct2" style="color:#e53e3e;">—</div>
+            </div>
+            </div>
+            <div class="prob-bar-track">
+            <div class="prob-bar-fill" id="probBar" style="width:50%"></div>
+            </div>
+            <div class="winner-line">🏆 Predicted: <strong id="winnerName">—</strong></div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div>
+                <div style="font-size:11px;color:#718096;font-weight:600;text-transform:uppercase;">
+                <span id="formLabel1">Team A</span> — Last 10
+                </div>
+                <div class="form-row" id="formRow1"></div>
+            </div>
+            <div>
+                <div style="font-size:11px;color:#718096;font-weight:600;text-transform:uppercase;">
+                <span id="formLabel2">Team B</span> — Last 10
+                </div>
+                <div class="form-row" id="formRow2"></div>
+            </div>
+            </div>
+
+            <div style="background:#dde1e7;border-radius:10px;padding:14px;margin-bottom:10px;">
+            <div style="font-size:11px;color:#718096;font-weight:700;text-transform:uppercase;margin-bottom:8px;">Head to Head</div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+                <span style="font-weight:700;" id="h2hT1Label">—</span>
+                <span style="color:#718096;" id="h2hTotal">0 matches</span>
+                <span style="font-weight:700;" id="h2hT2Label">—</span>
+            </div>
+            <div class="h2h-bar-track">
+                <div class="h2h-t1" id="h2hBar1" style="width:50%"></div>
+                <div class="h2h-t2" id="h2hBar2"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:4px;">
+                <span style="color:#3182ce;font-weight:600;" id="h2hW1">0 wins</span>
+                <span style="color:#e53e3e;font-weight:600;" id="h2hW2">0 wins</span>
+            </div>
+            </div>
+
+            <div style="font-size:11px;color:#718096;font-weight:700;text-transform:uppercase;margin-bottom:6px;">Last 5 Encounters</div>
+            <table class="h2h-table">
+            <thead><tr><th>Date</th><th>Winner</th><th>Venue</th></tr></thead>
+            <tbody id="h2hBody"></tbody>
+            </table>
+
+            <div class="factors-grid">
+            <div class="factor" style="--fc:#3182ce">
+                <div class="ft">Base prob</div>
+                <div class="fv" id="fBase">—</div>
+                <div class="fn">Historical win rate</div>
+            </div>
+            <div class="factor" style="--fc:#805ad5">
+                <div class="ft">Venue matches</div>
+                <div class="fv" id="fVenue">—</div>
+                <div class="fn">At this ground</div>
+            </div>
+            <div class="factor" style="--fc:#d69e2e">
+                <div class="ft">Toss boost</div>
+                <div class="fv" id="fToss">—</div>
+                <div class="fn">+5% if toss won</div>
+            </div>
+            <div class="factor" style="--fc:#1a7a4a">
+                <div class="ft">Final prob</div>
+                <div class="fv" id="fFinal">—</div>
+                <div class="fn">Bayesian result</div>
+            </div>
+            </div>
+        </div>
+        </div>
+
+        <div class="card">
+        <div class="card-title">📊 Win Rate Comparison</div>
+        <div style="position:relative;height:300px;">
+            <canvas id="winChart" role="img" aria-label="Win rates of top ODI teams"></canvas>
+        </div>
+        <div class="section-title" style="margin-top:20px;">🌍 Top Teams</div>
+        <div class="top-teams-grid" id="teamStatsRow"></div>
+        </div>
+    </div>
+
+    </div>
+    </div>
+
+    <!-- TAB 2: TEAM STATS -->
+    <div id="tab-teams" class="tab-content">
+    <div class="container">
+    <div class="card">
+        <div class="card-title">🔍 Team Deep Dive</div>
+        <div class="team-select-row">
+        <select id="deepTeam">
+            {% for t in teams %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+        <button onclick="loadTeamStats()">Analyze</button>
+        </div>
+        <div id="teamDetailContent">
+        <div class="loading">Select a team and click Analyze</div>
+        </div>
+    </div>
+    </div>
+    </div>
+
+    <!-- TAB 3: SEASON TRENDS -->
+    <div id="tab-season" class="tab-content">
+    <div class="container">
+    <div class="card">
+        <div class="card-title">📅 Season-wise Win Rate Trends</div>
+        <div style="position:relative;height:380px;">
+        <canvas id="seasonChart" role="img" aria-label="Season wise win rates"></canvas>
+        </div>
+    </div>
+    </div>
+    </div>
+
+    <!-- TAB 4: VENUES -->
+    <div id="tab-venues" class="tab-content">
+    <div class="container">
+    <div class="card">
+        <div class="card-title">🏟️ Top Venues Analysis</div>
+        <div class="venue-grid" id="venueGrid">
+        <div class="loading">Loading venues...</div>
+        </div>
+    </div>
+    </div>
+    </div>
+
+    <!-- TAB 5: PLAYERS -->
+    <div id="tab-players" class="tab-content">
+    <div class="container">
+    <div class="card">
+        <div class="card-title">🏅 Top Player of the Match Awards</div>
+        <div class="player-grid" id="playerGrid">
+        <div class="loading">Loading players...</div>
+        </div>
+    </div>
+    </div>
+    </div>
+
+    <div style="text-align:center;padding:20px;font-size:12px;color:#888;">
+    Built with Python · Flask · Bayesian Probability · Chart.js | 2,400+ ODI matches
+    </div>
+
+    <script>
+    const winRates = {{ win_rates | tojson }};
+
+    function switchTab(name, el) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-'+name).classList.add('active');
+    el.classList.add('active');
+    if(name==='season')  loadSeasonChart();
+    if(name==='venues')  loadVenues();
+    if(name==='players') loadPlayers();
+    }
+
+    function updateToss() {
+    const t1 = document.getElementById('team1').value;
+    const t2 = document.getElementById('team2').value;
+    const ts = document.getElementById('toss');
+    ts.innerHTML = `<option value="${t1}">${t1}</option>
+                    <option value="${t2}">${t2}</option>`;
+    }
+    updateToss();
+
+    async function predict() {
+    const team1 = document.getElementById('team1').value;
+    const team2 = document.getElementById('team2').value;
+    const venue = document.getElementById('venue').value;
+    const toss  = document.getElementById('toss').value;
+    if(team1===team2){ alert('Select two different teams!'); return; }
+    const btn = document.querySelector('.predict-btn');
+    btn.textContent='⏳ Calculating...'; btn.disabled=true;
+    try {
+        const res = await fetch('/predict',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({team1,team2,venue,toss_winner:toss})
+        });
+        const d = await res.json();
+        if(d.error){ alert(d.error); return; }
+        document.getElementById('rName1').textContent = d.team1;
+        document.getElementById('rName2').textContent = d.team2;
+        document.getElementById('rPct1').textContent  = d.prob1+'%';
+        document.getElementById('rPct2').textContent  = d.prob2+'%';
+        document.getElementById('probBar').style.width = d.prob1+'%';
+        document.getElementById('winnerName').textContent = d.winner;
+        document.getElementById('fBase').textContent   = d.base_prob1+'%';
+        document.getElementById('fVenue').textContent  = d.venue_matches+' matches';
+        document.getElementById('fToss').textContent   = d.toss_boosted===d.team1?'+5%':'0%';
+        document.getElementById('fFinal').textContent  = d.prob1+'%';
+        document.getElementById('formLabel1').textContent = d.team1;
+        document.getElementById('formLabel2').textContent = d.team2;
+        renderForm('formRow1', d.form1);
+        renderForm('formRow2', d.form2);
+        document.getElementById('h2hT1Label').textContent = d.team1;
+        document.getElementById('h2hT2Label').textContent = d.team2;
+        document.getElementById('h2hTotal').textContent   = d.h2h.total+' matches';
+        document.getElementById('h2hW1').textContent = d.h2h.team1_wins+' wins';
+        document.getElementById('h2hW2').textContent = d.h2h.team2_wins+' wins';
+        const t = d.h2h.total || 1;
+        document.getElementById('h2hBar1').style.width = ((d.h2h.team1_wins/t)*100)+'%';
+        const tbody = document.getElementById('h2hBody');
+        tbody.innerHTML = '';
+        (d.h2h.last_5||[]).forEach(m => {
+        tbody.innerHTML += `<tr>
+            <td>${m.dates||'—'}</td>
+            <td style="font-weight:600;color:#1a7a4a;">${m.outcome_winner||'—'}</td>
+            <td style="font-size:12px;color:#718096;">${(m.venue||'—').substring(0,30)}</td>
+        </tr>`;
+        });
+        document.getElementById('resultBox').style.display='block';
+    } finally {
+        btn.textContent='⚡ Predict Outcome'; btn.disabled=false;
+    }
+    }
+
+    function renderForm(id, form) {
+    const el = document.getElementById(id);
+    el.innerHTML = '';
+    (form||[]).forEach(r => {
+        el.innerHTML += `<div class="form-badge ${r}">${r}</div>`;
+    });
+    }
+
+    const teams  = Object.keys(winRates);
+    const rates  = Object.values(winRates);
+    const colors = ['#e53e3e','#3182ce','#2ecc71','#d69e2e','#805ad5','#dd6b20','#319795','#e91e8c'];
+
+    new Chart(document.getElementById('winChart'),{
+    type:'bar',
+    data:{
+        labels:teams,
+        datasets:[{
+        label:'Win Rate %', data:rates,
+        backgroundColor:colors.slice(0,teams.length),
+        borderRadius:8, borderSkipped:false
+        }]
+    },
+    options:{
+        responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false},
+        tooltip:{ callbacks:{ label:ctx=>` ${ctx.parsed.y.toFixed(1)}% win rate` }}
+        },
+        scales:{
+        x:{ grid:{display:false}, ticks:{font:{size:11},color:'#718096'} },
+        y:{ min:0,max:80, grid:{color:'rgba(0,0,0,0.05)'},
+            ticks:{callback:v=>v+'%',font:{size:11},color:'#718096'} }
+        }
+    }
+    });
+
+    const avatarColors=[
+    {bg:'#ffe4e4',color:'#e53e3e'},{bg:'#dbeafe',color:'#3182ce'},
+    {bg:'#dcfce7',color:'#2ecc71'},{bg:'#fef9c3',color:'#d69e2e'},
+    {bg:'#f3e8ff',color:'#805ad5'},{bg:'#ffedd5',color:'#dd6b20'},
+    {bg:'#ccfbf1',color:'#319795'},{bg:'#fce7f3',color:'#e91e8c'},
+    ];
+    const row = document.getElementById('teamStatsRow');
+    teams.forEach((team,i) => {
+    const initials = team.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const ac = avatarColors[i%avatarColors.length];
+    row.innerHTML += `
+        <div class="team-glance-card">
+        <div class="team-avatar" style="background:${ac.bg};color:${ac.color};">${initials}</div>
+        <div>
+            <div class="tname">${team}</div>
+            <div class="trate" style="color:${ac.color};">${rates[i]}%</div>
+            <div class="tmeta">win rate</div>
+        </div>
+        </div>`;
+    });
+
+    async function loadTeamStats() {
+    const team = document.getElementById('deepTeam').value;
+    const div  = document.getElementById('teamDetailContent');
+    div.innerHTML = '<div class="loading">Loading...</div>';
+    const d = await (await fetch(`/team-stats/${encodeURIComponent(team)}`)).json();
+    const formHtml = (d.form||[]).map(r =>
+        `<div class="form-badge ${r}">${r}</div>`).join('');
+    const playerHtml = Object.entries(d.top_players||{}).map(([p,c],i) => `
+        <div class="player-card">
+        <div class="player-rank">${i+1}</div>
+        <div><div class="pname">${p}</div><div class="paward">${c} awards</div></div>
+        </div>`).join('') || '<p style="color:#718096;font-size:13px;">No player data</p>';
+    div.innerHTML = `
+        <div class="team-detail-grid">
+        <div class="detail-card" style="--dc:#3182ce"><div class="dv">${d.played}</div><div class="dl">Matches</div></div>
+        <div class="detail-card" style="--dc:#2ecc71"><div class="dv">${d.won}</div><div class="dl">Won</div></div>
+        <div class="detail-card" style="--dc:#e53e3e"><div class="dv">${d.lost}</div><div class="dl">Lost</div></div>
+        <div class="detail-card" style="--dc:#d69e2e"><div class="dv">${d.win_rate}%</div><div class="dl">Win Rate</div></div>
+        </div>
+        <div style="margin-bottom:14px;">
+        <div style="font-size:11px;color:#718096;font-weight:700;text-transform:uppercase;margin-bottom:8px;">Recent Form (Last 10)</div>
+        <div class="form-row">${formHtml}</div>
+        </div>
+        <div style="margin-bottom:14px;">
+        <div style="font-size:11px;color:#718096;font-weight:700;text-transform:uppercase;margin-bottom:6px;">Best Venue</div>
+        <div style="font-size:14px;font-weight:600;color:#1a7a4a;">🏟️ ${d.best_venue}</div>
+        </div>
+        <div>
+        <div style="font-size:11px;color:#718096;font-weight:700;text-transform:uppercase;margin-bottom:10px;">Top Player of Match Winners</div>
+        <div class="player-grid">${playerHtml}</div>
+        </div>`;
+    }
+
+    let seasonChartInst = null;
+    async function loadSeasonChart() {
+    if(seasonChartInst) return;
+    const d = await (await fetch('/season-stats')).json();
+    const teamColors = {
+        'Australia':'#e53e3e','India':'#3182ce','Pakistan':'#2ecc71',
+        'England':'#d69e2e','South Africa':'#805ad5','New Zealand':'#dd6b20'
+    };
+    const datasets = Object.entries(d.data).map(([team,vals])=>({
+        label:team, data:vals,
+        borderColor: teamColors[team]||'#999',
+        backgroundColor: (teamColors[team]||'#999')+'22',
+        tension:0.4, fill:false, pointRadius:4,
+        pointHoverRadius:6, borderWidth:2, spanGaps:true
+    }));
+    seasonChartInst = new Chart(document.getElementById('seasonChart'),{
+        type:'line',
+        data:{ labels:d.seasons, datasets },
+        options:{
+        responsive:true, maintainAspectRatio:false,
+        plugins:{
+            legend:{ position:'top', labels:{font:{size:11},boxWidth:12} },
+            tooltip:{ callbacks:{ label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y}%` } }
+        },
+        scales:{
+            x:{ grid:{display:false}, ticks:{font:{size:11},color:'#718096'} },
+            y:{ min:0,max:100,
+                ticks:{callback:v=>v+'%',font:{size:11},color:'#718096'},
+                grid:{color:'rgba(0,0,0,0.05)'}
+            }
+        }
+        }
+    });
+    }
+
+    async function loadVenues() {
+    const grid = document.getElementById('venueGrid');
+    if(grid.children.length > 1) return;
+    const data = await (await fetch('/venue-stats')).json();
+    grid.innerHTML = data.map(v => `
+        <div class="venue-card">
+        <div class="vname">🏟️ ${v.venue}</div>
+        <div class="vmeta">${v.matches} matches played</div>
+        <div class="vmeta" style="margin-top:6px;">Most wins:</div>
+        <div class="vdom">${v.dominant_team} (${v.dominant_wins} wins)</div>
+        </div>`).join('');
+    }
+
+    async function loadPlayers() {
+    const grid = document.getElementById('playerGrid');
+    if(grid.children.length > 1) return;
+    const data = await (await fetch('/player-stats')).json();
+    if(!data.length){
+        grid.innerHTML='<p style="color:#718096;">No player data in dataset.</p>';
+        return;
+    }
+    grid.innerHTML = data.map((p,i) => `
+        <div class="player-card">
+        <div class="player-rank">${i+1}</div>
+        <div>
+            <div class="pname">${p.player}</div>
+            <div class="paward">🏅 ${p.awards} awards</div>
+        </div>
+        </div>`).join('');
+    }
+    </script>
+    </body>
+    </html>
